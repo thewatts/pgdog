@@ -10,7 +10,7 @@ use crate::frontend::client::query_engine::two_pc::Manager;
 use crate::net::messages::{FrontendPid, NegotiateProtocolVersion, Startup, hello::SslReply};
 use crate::net::tls::{acceptor, peer_identity};
 use crate::net::{self, Stream, tweak};
-use crate::sighup::Sighup;
+use crate::sighup::{Sighup, Sigterm};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::signal::ctrl_c;
 use tokio::sync::Notify;
@@ -43,6 +43,7 @@ impl Listener {
         let listener = TcpListener::bind(&self.addr).await?;
         let shutdown_signal = comms().shutting_down();
         let mut sighup = Sighup::new()?;
+        let mut sigterm = Sigterm::new()?;
 
         loop {
             select! {
@@ -72,6 +73,10 @@ impl Listener {
                 }
 
                 _ = ctrl_c() => {
+                    self.start_shutdown();
+                }
+
+                _ = sigterm.listen() => {
                     self.start_shutdown();
                 }
 
